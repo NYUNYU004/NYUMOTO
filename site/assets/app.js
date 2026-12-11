@@ -129,7 +129,7 @@ function score(item) {
 }
 function meta(item, full = false) {
   const mark = read(item) ? '<span class="sr-only">읽은 소식</span>' : '<span class="dot" aria-hidden="true"></span><span class="sr-only">읽지 않은 소식</span>';
-  return '<div class="meta">'+mark+'<span class="brand-label">'+safe(item.brand || (item.kind==="video"?"영상":"글"))+'</span><span>'+safe(item.sourceName)+'</span><span>'+safe(regions[item.region])+'</span><span>'+safe(item.tag)+'</span><time datetime="'+safe(stamp(item))+'">'+safe(timing(item,full))+'</time></div>';
+  return '<div class="meta">'+mark+'<span class="brand-label">'+safe(item.brand || (item.kind==="video"?"영상":"글"))+'</span><span>'+safe(item.sourceName)+'</span><span>'+safe(regions[item.region])+'</span>'+((item.kind==="video"&&item.brand)?'<span>영상</span>':"")+'<span>'+safe(item.tag)+'</span><time datetime="'+safe(stamp(item))+'">'+safe(timing(item,full))+'</time></div>';
 }
 function bookmark(item) {
   const saved = Boolean(prefs.saved[item.id]);
@@ -203,8 +203,14 @@ function filter(items,value) {
 function dashboard(items,brand) {
   const featured = [...items].sort((a,b)=>score(b)-score(a)).slice(0,4);
   if (featured[0] && !featured[0].image) {
-    const visual = featured.findIndex((item,index)=>index>0&&item.image&&score(featured[0])-score(item)<2);
-    if (visual>0) featured.unshift(featured.splice(visual,1)[0]);
+    const freshVisual = items.find(item=>item.kind==="video"&&official(item)&&item.image&&
+      published(item)&&Date.now()-Date.parse(published(item))<7*86400000);
+    if (freshVisual) {
+      const index = featured.indexOf(freshVisual);
+      if (index>0) featured.splice(index,1);
+      featured.unshift(freshVisual);
+      featured.length = Math.min(featured.length,4);
+    }
   }
   const used = new Set(featured.map(item=>item.id));
   const choose = (matches,max) => matches.filter(item=>!used.has(item.id)).slice(0,max).map(item=>(used.add(item.id),item));
@@ -262,7 +268,8 @@ function settings() {
     '<section class="setting"><h2>글자 크기</h2><fieldset aria-label="글자 크기">'+[[90,"작게"],[100,"기본"],[115,"크게"],[130,"아주 크게"]].map(([v,label])=>choice("scale",v,label+" "+v+"%",v===prefs.scale)).join("")+'</fieldset><button class="text-button" data-action="font-reset">기본 크기로 되돌리기</button><div class="preview"><h3>공식 홈페이지 최신 글</h3><p>브랜드의 신차 발표와 주요 제원, 국내 출시 소식을 확인할 수 있습니다.</p></div></section>'+
     '<section class="setting"><h2>관심 브랜드와 모델</h2><fieldset aria-label="관심 브랜드">'+brands.map(name=>choice("favorite",name,name,prefs.favorite.includes(name))).join("")+'</fieldset><label>관심 모델 <input type="text" data-models value="'+safe(prefs.models)+'" placeholder="모델명 입력"></label></section>'+
     '<section class="setting"><h2>저장 및 읽음 기록</h2><a href="#saved" class="text-button">저장한 소식 '+Object.keys(prefs.saved).length+'건</a><a href="#saved/read" class="text-button">읽은 소식 확인</a><div><button class="text-button" data-action="clear-read">읽음 기록 초기화</button><button class="text-button" data-action="clear-prefs">화면·관심 설정 초기화</button></div></section>'+
-    '<section class="setting"><h2>데이터 수집 출처</h2><p>'+(data.updatedAt?"마지막 정상 갱신 "+dateText(data.updatedAt):"정상 수집 시각 확인 대기")+'</p>'+sourceList(data.sources)+'</section>'+
+    '<section class="setting"><h2>데이터 수집 출처</h2><p>'+(data.updatedAt?"마지막 정상 갱신 "+dateText(data.updatedAt):"정상 수집 시각 확인 대기")+
+    '</p><p>영상 통계 '+safe(data.statsStatus || "확인 대기")+' · 번역 대기 '+data.items.filter(item=>item.language!=="ko"&&!item.titleKo).length+'건</p>'+sourceList(data.sources)+'</section>'+
     '<section class="setting"><h2>서비스 정보</h2><p>버전 1.0.0</p><p>NYU MOTO 주목도는 공식 발표 여부, 최신성, 신차·리콜 등 소식의 종류를 반영합니다.</p><p>영상 통계는 YouTube 제공 값입니다. 국내외 출처 구분은 해당 채널의 운영 지역을 뜻합니다.</p></section></div>';
 }
 function detail(item) {
@@ -273,7 +280,7 @@ function detail(item) {
   const summary = item.summaryKo || (item.language==="ko"?item.summary:"");
   const stats = [...statLine(item),...(item.duration?["재생 "+duration(item.duration)]:[])];
   return '<div class="detail-grid"><article class="detail">'+meta(item,true)+'<h1>'+safe(title(item))+'</h1>'+
-    (item.titleKo&&item.title!==item.titleKo?'<details><summary>원문 제목</summary><p>'+safe(item.title)+'</p></details>':"")+
+    (item.titleKo&&item.title!==item.titleKo?'<details><summary>원문 제목'+(item.translation==="machine"?" · 자동 번역":"")+'</summary><p>'+safe(item.title)+'</p></details>':"")+
     (!item.titleKo&&item.language!=="ko"?'<p class="meta">번역 대기</p>':"")+
     player+(stats.length?'<p class="meta">'+safe(stats.join(" · "))+'</p>':"")+
     (summary?'<h2>'+(video?"공식 영상 설명":"핵심 요약")+'</h2><p>'+safe(summary)+'</p>':"")+

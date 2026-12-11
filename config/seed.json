@@ -1,7 +1,7 @@
 [
   {
     "sourceId": "ktm-global",
-    "url": "https://www.ktm.com/en-gb/ktm-world/ktm-adventure-rally/albania-2027.html",
+    "url": "https://www.ktm.com/en-int/ktm-world/ktm-adventure-rally/albania-2027.html",
     "title": "2027 KTM EUROPE ADVENTURE RALLY",
     "titleKo": "2027 KTM 유럽 어드벤처 랠리, 알바니아 개최",
     "publishedDate": "2026-12-09",
@@ -134,5 +134,99 @@
     "title": "한국이륜차신문 · 혼다 모터사이클 시즌 온 위크 행사",
     "summaryKo": "한국이륜차신문이 전국 혼다 모터사이클 딜러의 시즌 온 위크 행사를 보도했다.",
     "tag": "행사"
+  },
+  {
+    "sourceId": "ducati-global",
+    "url": "https://www.ducati.com/ww/en/news/ducati-and-ozwald-boateng-italian-motorcycle-design-meets-british-bespoke-tailoring-in-a-one-off-xdiavel-v4",
+    "title": "Brand, XDiavel, Product, Design Ducati and Ozwald Boateng: Italian motorcycle design meets British bespoke tailoring in a one-off XDiavel V4 Dec 10, 2026",
+    "tag": "",
+    "titleKo": "두카티, 오즈월드 보텡과 단 한 대의 XDiavel V4 공개",
+    "publishedDate": "2026-12-10",
+    "summaryKo": "두카티가 영국 테일러 오즈월드 보텡과 협업해 XDiavel V4를 한 대만 제작했다."
+  },
+  {
+    "sourceId": "ducati-global",
+    "url": "https://www.ducati.com/ww/en/news/marc-marquez-claims-the-motogp-world-title-ducati-makes-history-with-its-fifth-consecutive-riders-title",
+    "title": "Marc Marquez claims the MotoGP World Title. Ducati makes history with its fifth consecutive Riders' Title Nov 22, 2026",
+    "tag": "레이싱",
+    "titleKo": "마르크 마르케스, MotoGP 챔피언 등극",
+    "publishedDate": "2026-11-22"
+  },
+  {
+    "sourceId": "honda-video",
+    "url": "https://www.youtube.com/shorts/yzC3YP7Cr3s",
+    "title": "2027 ADV125 | Make The City Your Playground",
+    "publishedAt": "2026-12-09T13:00:33+00:00",
+    "tag": "",
+    "videoId": "yzC3YP7Cr3s",
+    "image": "https://i.ytimg.com/vi/yzC3YP7Cr3s/mqdefault.jpg",
+    "titleKo": "혼다 2027 ADV125 · 도심을 누비다"
+  },
+  {
+    "sourceId": "honda-video",
+    "url": "https://www.youtube.com/shorts/CKqMgSvnGkY",
+    "title": "2027 ADV125 | Take The Scenic Route",
+    "publishedAt": "2026-12-07T13:00:08+00:00",
+    "tag": "",
+    "videoId": "CKqMgSvnGkY",
+    "image": "https://i.ytimg.com/vi/CKqMgSvnGkY/mqdefault.jpg",
+    "titleKo": "혼다 2027 ADV125 · 경치 좋은 길로"
+  },
+  {
+    "sourceId": "ducati-video",
+    "url": "https://www.youtube.com/shorts/ySnrl-34wAs",
+    "title": "🎥h.richterr spending some quality time with his Streetfighter 🫧🧽",
+    "publishedAt": "2026-12-09T10:00:46+00:00",
+    "tag": "",
+    "videoId": "ySnrl-34wAs",
+    "image": "https://i.ytimg.com/vi/ySnrl-34wAs/mqdefault.jpg",
+    "titleKo": "라이더 h.richterr와 두카티 Streetfighter"
+  },
+  {
+    "sourceId": "ducati-video",
+    "url": "https://www.youtube.com/shorts/hfqb48l1HjU",
+    "title": "Meet Hypermotard V2 RVE",
+    "publishedAt": "2026-12-05T10:00:34+00:00",
+    "tag": "",
+    "videoId": "hfqb48l1HjU",
+    "image": "https://i.ytimg.com/vi/hfqb48l1HjU/mqdefault.jpg",
+    "titleKo": "두카티 Hypermotard V2 RVE 소개"
+  },
+  {
+    "sourceId": "honda-video",
+    "url": "https://www.youtube.com/watch?v=fhYERP7lE6c",
+    "title": "Honda SENSING Ride x DCT | Mr. Accidental Expert: Episode 5",
+    "publishedAt": "2026-12-04T18:00:35+00:00",
+    "tag": "",
+    "videoId": "fhYERP7lE6c",
+    "image": "https://i.ytimg.com/vi/fhYERP7lE6c/mqdefault.jpg",
+    "titleKo": "Honda SENSING Ride와 DCT · 공식 시리즈 5편"
+  },
+  {
+    "sourceId": "ducati-video",
+    "url": "https://www.youtube.com/shorts/mq7Q7Jxsay8",
+    "title": "New Streetfighter V4 SP 💥",
+    "publishedAt": "2026-12-04T10:30:16+00:00",
+    "tag": "",
+    "videoId": "mq7Q7Jxsay8",
+    "image": "https://i.ytimg.com/vi/mq7Q7Jxsay8/mqdefault.jpg",
+    "titleKo": "두카티 신형 Streetfighter V4 SP"
+  },
+  {
+    "sourceId": "honda-video",
+    "url": "https://www.youtube.com/shorts/3k_7kZj5vkw",
+    "title": "2027 Honda ADV Range | The Original ADV Spirit",
+    "publishedAt": "2026-12-04T10:08:59+00:00",
+    "tag": "",
+    "videoId": "3k_7kZj5vkw",
+    "image": "https://i.ytimg.com/vi/3k_7kZj5vkw/mqdefault.jpg",
+    "titleKo": "혼다 2027년형 ADV 라인업 소개"
+  },
+  {
+    "sourceId": "ktm-kr",
+    "url": "https://ktm.co.kr/2026-%ED%95%98%EB%B0%98%EA%B8%B0-%ED%94%84%EB%A1%9C%EB%AA%A8%EC%85%98/",
+    "title": "2026 하반기 프로모션",
+    "publishedDate": "2026-09-15",
+    "tag": "프로모션"
   }
 ]

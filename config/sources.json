@@ -24,7 +24,8 @@
     "origin": "official",
     "adapter": "html",
     "language": "ko",
-    "anchor": "main a[href], article a[href], .kboard-list a[href]"
+    "anchor": "main a[href], article a[href], .kboard-list a[href]",
+    "titleExclude": "개인정보|교환 및 반품|회원 로그인"
   },
   {
     "id": "ducati-global",
@@ -94,12 +95,12 @@
     "brand": "BMW",
     "region": "kr",
     "officialUrl": "https://www.bmw-motorrad.co.kr/ko/home.html",
-    "url": "https://newsroom.bmwgroup.com/apac/ko-ko/",
+    "url": "https://newsroom.bmwgroup.com/apac/ko-ko/?h=1&t=BMW+Motorrad",
     "pattern": "/apac/ko-ko/[a-z0-9-]{18,}",
     "origin": "official",
     "adapter": "html",
     "language": "ko",
-    "anchor": "main a[href], article a[href], .ppmodule a[href]",
+    "anchor": "a[href*=\"/apac/ko-ko/\"]",
     "include": "모터라드|모터사이클|motorrad",
     "detailLimit": 2
   },
@@ -115,7 +116,8 @@
     "adapter": "html",
     "language": "en",
     "include": "motorcycle|fireblade|africa twin|\\bCBR\\d+|\\bCRF\\d+|eicma|gold wing|motogp|worldsbk",
-    "anchor": "a[href*='/newsroom/news/']"
+    "anchor": "a[href*='/newsroom/news/']",
+    "titleExclude": "mountain bike|electric.assist mountain|automobile|SUV"
   },
   {
     "id": "honda-kr",
@@ -143,7 +145,8 @@
     "linkedHosts": [
       "news.yamaha-motor.co.jp",
       "global.yamaha-motor.com"
-    ]
+    ],
+    "titleInclude": "motorcycles?|supersport|motocross|motogp|worldsbk|eicma|\\bYZF|\\bNMAX|\\bXSR|\\bMT-\\d"
   },
   {
     "id": "yamaha-kr",
@@ -291,11 +294,14 @@
     "name": "Cycle World",
     "region": "global",
     "origin": "media",
-    "adapter": "feed",
-    "url": "https://www.cycleworld.com/feed/",
+    "adapter": "html",
+    "url": "https://www.cycleworld.com/motorcycle-lifestyle-news/",
     "officialUrl": "https://www.cycleworld.com/",
     "minutes": 60,
-    "language": "en"
+    "language": "en",
+    "anchor": "main a[href], article a[href]",
+    "pattern": "/(?:motorcycle-news|bikes|story/motorcycle-news)/[^?#]{12,}",
+    "detailLimit": 2
   },
   {
     "id": "kmnews",

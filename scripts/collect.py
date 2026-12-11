@@ -75,6 +75,15 @@ def canonical(value):
     return urlunsplit((u.scheme, u.netloc.lower(), u.path, urlencode(query), ""))
 
 
+def board_key(value):
+    parts = urlsplit(value)
+    params = dict(parse_qsl(parts.query))
+    if "idx" in params and (parts.hostname or "").endswith(("ducati-korea.com","ysk.co.kr","kmnews.net")):
+        host = (parts.hostname or "").removeprefix("www.")
+        return (host,parts.path,params["idx"])
+    return value
+
+
 def https_only(value):
     u = urlsplit(value)
     if u.scheme != "https" or not u.hostname or u.username or u.password or u.port not in (None,443):
@@ -198,7 +207,7 @@ def tag_for(text, region):
 
 
 def standard(raw, source):
-    key = ("yt:"+raw["videoId"]) if raw.get("videoId") else canonical(raw["url"])
+    key = ("yt:"+raw["videoId"]) if raw.get("videoId") else canonical(raw["url"])+raw.get("identitySuffix","")
     return {
         **raw,"url":canonical(raw["url"]), "id":hashlib.sha256(key.encode()).hexdigest()[:20],
         "sourceId":source["id"], "sourceName":source["name"], "brand":source.get("brand"),
@@ -295,9 +304,16 @@ def html_items(body, base, source, known):
             continue
         href = canonical(href)
         label = clean(anchor.get_text(" ",strip=True) or anchor.get("aria-label"))
+        nested_title = anchor.select_one("h2,h3,h4,.title,.tit,.subject")
+        if nested_title:
+            label = clean(nested_title.get_text(" ",strip=True))
         holder = anchor.find_parent(["tr","li","article"]) or anchor.parent
         context = clean(holder.get_text(" ",strip=True)) if holder else label
         if source.get("include") and not re.search(source["include"],context,re.I):
+            continue
+        if source.get("titleInclude") and not re.search(source["titleInclude"],label,re.I):
+            continue
+        if source.get("titleExclude") and re.search(source["titleExclude"],label,re.I):
             continue
         if href in seen:
             continue
@@ -330,8 +346,41 @@ def html_items(body, base, source, known):
                 if not label or len(label)<9 or label.endswith(("…","...")):
                     continue
         if label and len(label)>8 and label.lower() not in {"read more","learn more","자세히 보기","더 알아보기"}:
+            date_suffix = re.search(r"\b[A-Z][a-z]+ ?\d{1,2}, ?20\d\d$",label)
+            if date_suffix and not published:
+                published = date_values(date_suffix[0])
+            if date_suffix and published:
+                label = label[:date_suffix.start()].rstrip()
             result.append({"title":label,"url":href,**published})
     return result, bool(links and not all(href in known or any(record["url"]==href for record in result) for href,_,_ in links))
+
+
+def monitor_product(body, source, state, base):
+    soup = BeautifulSoup(body,"html.parser")
+    current = {}
+    for prop in source["fields"]:
+        nodes = soup.select(prop["selector"])
+        value = clean(nodes[0].get_text(" ",strip=True)) if len(nodes)==1 else ""
+        if not re.fullmatch(prop["valuePattern"],value):
+            raise Limited("제품 제원 필드 확인 불가")
+        current[prop["label"]] = value
+    if not current:
+        raise Limited("검증할 제품 제원이 설정되지 않았습니다")
+    baseline = state.get("baseline")
+    candidate = state.pop("candidate",None)
+    if not baseline:
+        state["baseline"] = current
+        return []
+    if baseline == current:
+        return []
+    if candidate != current:
+        state["candidate"] = current
+        return []
+    changed = [f"{label} {baseline[label]} → {value}" for label,value in current.items() if baseline[label]!=value]
+    state["baseline"] = current
+    title = source["model"]+" 공식 제원 변경"
+    return [{"url":base,"title":title,"titleKo":title,"summaryKo":" · ".join(changed),"specs":changed,
+             "tag":"기술","identitySuffix":AT}]
 
 
 def collect(source, previous, all_items):
@@ -344,7 +393,7 @@ def collect(source, previous, all_items):
         return source["id"],{**state,"status":"disabled","note":source.get("note","자동 연결 대기")},[]
     if previous.get("lastChecked"):
         elapsed = (NOW-datetime.fromisoformat(previous["lastChecked"])).total_seconds()
-        interval = source.get("minutes",10)
+        interval = source.get("minutes",60 if source["adapter"]=="monitor" else 10)
         if previous.get("status")=="limited":
             interval=max(interval,60)
         elif previous.get("status")=="error":
@@ -352,7 +401,7 @@ def collect(source, previous, all_items):
         if elapsed < interval*60-60:
             return source["id"],previous,[]
     headers = {}
-    if not previous.get("backlog"):
+    if not previous.get("backlog") and source["adapter"]!="monitor":
         if previous.get("etag"):
             headers["If-None-Match"] = previous["etag"]
         if previous.get("modified"):
@@ -365,6 +414,8 @@ def collect(source, previous, all_items):
         if code != 304:
             if source["adapter"] in {"feed","youtube"}:
                 records = feed_items(body,source)
+            elif source["adapter"] == "monitor":
+                records = monitor_product(body,source,state,base)
             else:
                 records,backlog = html_items(body,base,source,known)
                 if not records and not known:
@@ -384,7 +435,8 @@ def collect(source, previous, all_items):
 
 
 def ordered(item):
-    return item.get("publishedAt") or item.get("publishedDate") or item.get("firstSeenAt") or ""
+    published = item.get("publishedAt") or item.get("publishedDate") or ""
+    return (published,item.get("firstSeenAt") or "")
 
 
 def video_stats(items):
@@ -478,7 +530,16 @@ def main():
     seed = load(SEED,[])
     state = load(STATE,{"sources":{},"data":{"items":[]}})
     by_source = {source["id"]:source for source in config}
-    items = {i["id"]:i for i in state["data"]["items"] if i["sourceId"] in by_source}
+    items = {}
+    for item in state["data"]["items"]:
+        source = by_source.get(item["sourceId"])
+        if not source:
+            continue
+        if source.get("titleInclude") and not re.search(source["titleInclude"],item["title"],re.I):
+            continue
+        if source.get("titleExclude") and re.search(source["titleExclude"],item["title"],re.I):
+            continue
+        items[item["id"]]=item
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         jobs = [pool.submit(collect,source,state["sources"].get(source["id"],{}),items) for source in config]
         results = [job.result() for job in jobs]
@@ -498,13 +559,19 @@ def main():
         item = standard(record,by_source[record["sourceId"]])
         if item["id"] not in items:
             items[item["id"]]=item
-        elif item.get("titleKo"):
-            items[item["id"]].update({k:v for k,v in item.items() if k in {"titleKo","summaryKo","specs"}})
+        else:
+            override = {k:v for k,v in item.items() if k in {"titleKo","summaryKo","specs","publishedAt","publishedDate"}}
+            if item.get("titleKo"):
+                override["translation"]="editorial"
+            items[item["id"]].update(override)
     unique = {}
+    links = set()
     for item in sorted(items.values(),key=ordered,reverse=True):
-        signature = (item["kind"],item["brand"],item["region"],item["origin"],re.sub(r"[\W_]","",item["title"].casefold()))
-        if signature not in unique:
+        signature = (item["kind"],item["brand"],item["region"],item["origin"],re.sub(r"[\W_]","",item["title"].casefold()),item.get("identitySuffix"))
+        link = (board_key(item["url"]),item.get("identitySuffix"))
+        if signature not in unique and link not in links:
             unique[signature] = item
+            links.add(link)
     newest = list(unique.values())[:450]
     for item in newest:
         for field in ("stats","statsAt","duration","history"):
