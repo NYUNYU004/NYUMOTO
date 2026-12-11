@@ -107,7 +107,8 @@ function updatePrefs(values) {
 }
 const title = item => item.titleKo || item.title;
 const stamp = item => item.publishedAt || item.publishedDate || item.firstSeenAt || "";
-const recent = (a,b) => stamp(b).localeCompare(stamp(a));
+const published = item => item.publishedAt || item.publishedDate || "";
+const recent = (a,b) => published(b).localeCompare(published(a)) || stamp(b).localeCompare(stamp(a));
 const official = item => item.origin === "official";
 const read = item => prefs.read.includes(item.id);
 const fresh = item => previousVisit && item.firstSeenAt && item.firstSeenAt>previousVisit;
@@ -122,9 +123,9 @@ const statLine = item => [ ["views","조회"],["likes","좋아요"],["comments",
   .filter(([key])=>Number.isFinite(item.stats?.[key]))
   .map(([key,label])=>label+" "+number.format(item.stats[key]));
 function score(item) {
-  const age = Math.max(0,(Date.now()-Date.parse(stamp(item)))/86400000 || 0);
+  const age = published(item) ? Math.max(0,(Date.now()-Date.parse(published(item)))/86400000) : 21;
   const category = {"리콜":5,"국내 출시":4,"신차":3,"기술":2,"레이싱":1}[item.tag] || 0;
-  return 10/(1+age/3)+(official(item)?2:0)+category/(1+age/5)+Math.min(5,Math.log1p(item.stats?.hourlyViews || 0)/2);
+  return 10/(1+age/3)+(official(item)?2:0)+category/(1+age/5);
 }
 function meta(item, full = false) {
   const mark = read(item) ? '<span class="sr-only">읽은 소식</span>' : '<span class="dot" aria-hidden="true"></span><span class="sr-only">읽지 않은 소식</span>';
@@ -173,7 +174,6 @@ function filterBar(page,value) {
   const names = '<div class="brands" role="group" aria-label="브랜드">'+pill("brand","all","전체",f.brand || value || "all")+brands.map(name=>pill("brand",name,name,f.brand || value || "all")).join("")+'</div>';
   const orders = {recent:"최신순",score:"주목도순"};
   if (kind==="video") {
-    if (data.items.some(item=>Number.isFinite(item.stats?.hourlyViews))) orders.trending="인기순";
     if (data.items.some(item=>Number.isFinite(item.stats?.views))) orders.views="조회수순";
     if (data.items.some(item=>Number.isFinite(item.stats?.likes))) orders.likes="좋아요순";
   }
@@ -196,12 +196,16 @@ function filter(items,value) {
       query.every(term=>search.includes(term));
   }).sort((a,b)=>{
     if (f.sort==="score") return score(b)-score(a)||recent(a,b);
-    const key = {trending:"hourlyViews",views:"views",likes:"likes"}[f.sort];
+    const key = {views:"views",likes:"likes"}[f.sort];
     return key ? ((b.stats?.[key] ?? -1)-(a.stats?.[key] ?? -1)) || recent(a,b) : recent(a,b);
   });
 }
 function dashboard(items,brand) {
   const featured = [...items].sort((a,b)=>score(b)-score(a)).slice(0,4);
+  if (featured[0] && !featured[0].image) {
+    const visual = featured.findIndex((item,index)=>index>0&&item.image&&score(featured[0])-score(item)<2);
+    if (visual>0) featured.unshift(featured.splice(visual,1)[0]);
+  }
   const used = new Set(featured.map(item=>item.id));
   const choose = (matches,max) => matches.filter(item=>!used.has(item.id)).slice(0,max).map(item=>(used.add(item.id),item));
   const articles = items.filter(item=>item.kind==="article"&&official(item));
@@ -227,10 +231,10 @@ function listing(items, page) {
   const stream = [];
   let group = "";
   for (const item of visible) {
-    const key = item.publishedDate || (stamp(item) ? dateKey(stamp(item)) : "");
+    const key = item.publishedDate || (item.publishedAt ? dateKey(item.publishedAt) : "unknown");
     if (latest && key !== group) {
       group = key;
-      stream.push('<h2 class="group-date">'+(key?dateOnly(key):"날짜 확인 불가")+'</h2>');
+      stream.push('<h2 class="group-date">'+(key==="unknown"?"게시 날짜 확인 불가":dateOnly(key))+'</h2>');
     }
     if (latest && previousVisit && !fresh(item) && !boundary) {
       boundary=true;
@@ -243,7 +247,13 @@ function listing(items, page) {
   return stream.map(group=>Array.isArray(group)?rows(group):group).join("")+(items.length>limit?'<button class="text-button" data-action="more">더보기 '+icon("arrow")+'</button>':"");
 }
 function sourceList(sources, health = true) {
-  return '<ul class="source-list">'+sources.map(s=>'<li><a href="'+url(s.officialUrl || s.url)+'" target="_blank" rel="noopener noreferrer">'+safe(s.name)+'</a> <span class="meta">'+safe([regions[s.region],health?statusText[s.status]:"",health&&s.lastSuccess?"마지막 정상 확인 "+dateText(s.lastSuccess):"",health?s.note:""].filter(Boolean).join(" · "))+'</span></li>').join("")+'</ul>';
+  return '<ul class="source-list">'+sources.map(source=>{
+    const href = url(source.officialUrl || source.url);
+    const name = safe(source.name);
+    const label = href ? '<a href="'+href+'" target="_blank" rel="noopener noreferrer">'+name+'</a>' : name;
+    const info = [regions[source.region],health?statusText[source.status]:"",health&&source.lastSuccess?"마지막 정상 확인 "+dateText(source.lastSuccess):"",health?source.note:""].filter(Boolean).join(" · ");
+    return '<li>'+label+' <span class="meta">'+safe(info)+'</span></li>';
+  }).join("")+'</ul>';
 }
 function settings() {
   const choice = (key,value,label,on) => '<button class="pill" data-pref="'+key+'" data-value="'+safe(value)+'" aria-pressed="'+on+'">'+safe(label)+'</button>';
@@ -253,7 +263,7 @@ function settings() {
     '<section class="setting"><h2>관심 브랜드와 모델</h2><fieldset aria-label="관심 브랜드">'+brands.map(name=>choice("favorite",name,name,prefs.favorite.includes(name))).join("")+'</fieldset><label>관심 모델 <input type="text" data-models value="'+safe(prefs.models)+'" placeholder="모델명 입력"></label></section>'+
     '<section class="setting"><h2>저장 및 읽음 기록</h2><a href="#saved" class="text-button">저장한 소식 '+Object.keys(prefs.saved).length+'건</a><a href="#saved/read" class="text-button">읽은 소식 확인</a><div><button class="text-button" data-action="clear-read">읽음 기록 초기화</button><button class="text-button" data-action="clear-prefs">화면·관심 설정 초기화</button></div></section>'+
     '<section class="setting"><h2>데이터 수집 출처</h2><p>'+(data.updatedAt?"마지막 정상 갱신 "+dateText(data.updatedAt):"정상 수집 시각 확인 대기")+'</p>'+sourceList(data.sources)+'</section>'+
-    '<section class="setting"><h2>서비스 정보</h2><p>버전 1.0.0</p><p>주목도는 공식 발표 여부, 최신성, 신차·리콜 등 소식의 종류와 확인된 영상 조회 증가량을 반영합니다.</p><p>제공 가능한 영상 통계만 표시합니다. 국내외 출처 구분은 해당 채널의 운영 지역을 뜻합니다.</p></section></div>';
+    '<section class="setting"><h2>서비스 정보</h2><p>버전 1.0.0</p><p>NYU MOTO 주목도는 공식 발표 여부, 최신성, 신차·리콜 등 소식의 종류를 반영합니다.</p><p>영상 통계는 YouTube 제공 값입니다. 국내외 출처 구분은 해당 채널의 운영 지역을 뜻합니다.</p></section></div>';
 }
 function detail(item) {
   if (!item) return empty(loadFailure || "이 소식을 찾을 수 없습니다. 원문 링크를 확인해 주세요.");
@@ -349,6 +359,11 @@ function setFilter(key,value) {
   render(true);
 }
 document.addEventListener("click",async event=>{
+  if (event.target.closest(".skip")) {
+    event.preventDefault();
+    $("content").focus();
+    return;
+  }
   const button = event.target.closest("button");
   if (!button) return;
   const d=button.dataset;

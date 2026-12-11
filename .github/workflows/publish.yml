@@ -40,10 +40,20 @@ jobs:
             result=$?
             test "$result" -eq 2
           fi
+      - uses: actions/cache/restore@v4
+        with:
+          path: .state/youtube.json
+          key: youtube-metrics-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: youtube-metrics-v1-
       - name: Collect official updates
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: python scripts/collect.py
+      - uses: actions/cache/save@v4
+        if: hashFiles('.state/youtube.json') != ''
+        with:
+          path: .state/youtube.json
+          key: youtube-metrics-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Persist collection and quota state
         shell: bash
         run: |

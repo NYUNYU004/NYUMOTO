@@ -43,4 +43,5 @@ h1,h2,h3,p{margin:0}h1{font-size:1.5rem;line-height:1.4;margin-bottom:12px}h2{fo
 @media(min-width:1280px){.home-grid{display:grid;grid-template-columns:minmax(0,1fr) 232px;gap:20px;align-items:start}.wide-aside{display:grid;gap:12px}.wide-aside .panel{color:var(--text)}.wide-aside a{display:flex;padding:10px 0;border-bottom:1px solid var(--line);gap:8px;align-items:center;font-size:.85rem}.wide-aside a:last-child{border:0}}
 @media(max-width:1279px){.wide-aside{display:none}}
 @media(max-width:359px){.shell{padding-inline:12px}.row{gap:4px}.row .thumb{width:52px}.rows{padding-inline:8px}}
+@media(max-width:639px){.feature-grid>.rows .row:nth-child(n+3){display:none}.feature-grid>.rows .row:nth-child(2){border-bottom:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}

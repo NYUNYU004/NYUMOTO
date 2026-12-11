@@ -23,11 +23,13 @@ CONFIG = ROOT / "config/sources.json"
 SEED = ROOT / "config/seed.json"
 PUBLIC = ROOT / "site/data/feed.json"
 STATE = ROOT / ".state/state.json"
+STATS_CACHE = ROOT / ".state/youtube.json"
 AGENT = "NYUMOTOFeed/1.0"
 NOW = datetime.now(timezone.utc)
 AT = NOW.isoformat(timespec="seconds")
 ROUTERS = {}
 HOSTS = {}
+HOST_LAST_REQUEST = {}
 LOCK = threading.Lock()
 LOG_LOCK = threading.Lock()
 
@@ -80,13 +82,16 @@ def https_only(value):
     return value
 
 
-def request_once(url, headers):
+def request_once(url, headers, delay=.4):
     https_only(url)
     host = urlsplit(url).netloc
     with LOCK:
         host_lock = HOSTS.setdefault(host, threading.Lock())
     with host_lock:
-        time.sleep(.35)
+        remaining = HOST_LAST_REQUEST.get(host,0) + delay - time.monotonic()
+        if remaining > 0:
+            time.sleep(remaining)
+        HOST_LAST_REQUEST[host] = time.monotonic()
         request = Request(url, headers={"User-Agent": AGENT, **headers})
         with OPENER.open(request, timeout=9) as response:
             data = response.read(3_500_001)
@@ -117,20 +122,20 @@ def robots(url):
         parser = pair[1]
         if parser is False or not parser.can_fetch(AGENT, url):
             raise Limited("robots.txt 접근 제한")
-        if parser.crawl_delay(AGENT) and parser.crawl_delay(AGENT) > 1:
-            raise Limited("출처의 요청 간격 요구로 수집 보류")
-        if parser.request_rate(AGENT):
-            raise Limited("출처의 요청 빈도 요구로 수집 보류")
+        rate = parser.request_rate(AGENT)
+        interval = max(.4, parser.crawl_delay(AGENT) or 0, rate.seconds/rate.requests if rate and rate.requests else 0)
+        if interval > 30:
+            raise Limited("출처의 요청 간격이 수집 실행 시간 한도를 초과합니다")
+        return interval
 
 
 def fetch(url, headers=None, policy=True):
     headers = headers or {}
     for _ in range(4):
-        if policy:
-            robots(url)
+        gap = robots(url) if policy else .4
         for attempt in range(2):
             try:
-                body, info = request_once(url, headers)
+                body, info = request_once(url, headers, gap)
                 return 200, body, info, url
             except HTTPError as exc:
                 if exc.code == 304:
@@ -307,7 +312,7 @@ def html_items(body, base, source, known):
     for href,label,published in links:
         if href in known:
             continue
-        if detail_calls >= 4:
+        if detail_calls >= source.get("detailLimit",4):
             break
         if source.get("detail",True):
             detail_calls += 1
@@ -330,7 +335,10 @@ def html_items(body, base, source, known):
 
 
 def collect(source, previous, all_items):
-    state = {**previous,"lastChecked":AT}
+    revision = hashlib.sha256(("robots-spacing-v2"+json.dumps(source,sort_keys=True)).encode()).hexdigest()[:12]
+    if previous.get("revision") != revision:
+        previous = {k:v for k,v in previous.items() if k in {"status","lastSuccess"}}
+    state = {**previous,"lastChecked":AT,"revision":revision}
     known = {item["url"] for item in all_items.values() if item["sourceId"]==source["id"]}
     if not source.get("adapter"):
         return source["id"],{**state,"status":"disabled","note":source.get("note","자동 연결 대기")},[]
@@ -350,7 +358,8 @@ def collect(source, previous, all_items):
         if previous.get("modified"):
             headers["If-Modified-Since"] = previous["modified"]
     try:
-        code,body,info,base = fetch(source["url"],headers,policy=source["adapter"]!="youtube")
+        source_url = source["url"].replace("{year}",str(NOW.year))
+        code,body,info,base = fetch(source_url,headers,policy=source["adapter"]!="youtube")
         backlog = False
         records = []
         if code != 304:
@@ -378,42 +387,43 @@ def ordered(item):
     return item.get("publishedAt") or item.get("publishedDate") or item.get("firstSeenAt") or ""
 
 
-def video_stats(items,state):
+def video_stats(items):
     key = os.environ.get("YOUTUBE_API_KEY")
     if not key:
         return "미연결"
-    previous = state.get("statsTried")
-    if previous and (NOW-datetime.fromisoformat(previous)).total_seconds()<29*60:
-        return state.get("statsStatus","확인 대기")
-    state["statsTried"] = AT
+    cache = load(STATS_CACHE,{"videos":{}})
     videos = [i for i in items if i.get("videoId")][:100]
     if not videos:
         return "영상 수집 대기"
     by_id = {item["videoId"]:item for item in videos}
     ids = list(by_id)
+    cache["videos"] = {video: row for video,row in cache["videos"].items() if video in by_id and
+                       (NOW-datetime.fromisoformat(row["statsAt"])).total_seconds()<24*3600}
+    previous = cache.get("lastTried")
+    if previous and (NOW-datetime.fromisoformat(previous)).total_seconds()<29*60:
+        for video,row in cache["videos"].items():
+            by_id[video].update(row)
+        return cache.get("status","확인 대기")
+    cache["lastTried"] = AT
+    cache["status"] = "정상"
     try:
         for offset in range(0,len(ids),50):
             query = urlencode({"part":"statistics,contentDetails","id":",".join(ids[offset:offset+50]),"key":key})
             _, body, _, _ = fetch("https://www.googleapis.com/youtube/v3/videos?"+query,policy=False)
-            for result in json.loads(body).get("items",[]):
-                item = by_id[result["id"]]
+            batch = json.loads(body).get("items",[])
+            for video in ids[offset:offset+50]:
+                cache["videos"].pop(video,None)
+            for result in batch:
                 stats = {name:int(result["statistics"][field]) for name,field in (
                     ("views","viewCount"),("likes","likeCount"),("comments","commentCount")
                 ) if result.get("statistics",{}).get(field,"").isdigit()}
-                history = [p for p in item.get("history",[]) if (NOW-datetime.fromisoformat(p[0])).total_seconds()<=48*3600]
-                if "views" in stats:
-                    prior = min(history,key=lambda p:abs((NOW-datetime.fromisoformat(p[0])).total_seconds()-86400),default=None)
-                    if prior and stats["views"]>=prior[1]:
-                        hours=(NOW-datetime.fromisoformat(prior[0])).total_seconds()/3600
-                        if hours>=.4:
-                            stats["hourlyViews"]=round((stats["views"]-prior[1])/hours)
-                            if hours>=22:
-                                stats["recentViews"]=stats["views"]-prior[1]
-                    history.append([AT,stats["views"]])
-                item.update(stats=stats,statsAt=AT,history=history,duration=result.get("contentDetails",{}).get("duration"))
-        return "정상"
+                cache["videos"][result["id"]] = {"stats":stats,"statsAt":AT,"duration":result.get("contentDetails",{}).get("duration")}
     except (RuntimeError, Limited, KeyError, ValueError, OSError):
-        return "통계 수집 제한"
+        cache["status"] = "통계 수집 제한"
+    for video,row in cache["videos"].items():
+        by_id[video].update(row)
+    save(STATS_CACHE,cache)
+    return cache["status"]
 
 
 def translate(items,state):
@@ -496,22 +506,21 @@ def main():
         if signature not in unique:
             unique[signature] = item
     newest = list(unique.values())[:450]
-    state["statsStatus"]=video_stats(newest,state)
+    for item in newest:
+        for field in ("stats","statsAt","duration","history"):
+            item.pop(field,None)
+    state["statsStatus"]=video_stats(newest)
     try:
         translate(newest,state)
     except (RuntimeError, Limited, ValueError, OSError):
         log("번역 서비스 확인 불가")
-    for item in newest:
-        if item.get("statsAt") and (NOW-datetime.fromisoformat(item["statsAt"])).total_seconds()>24*3600:
-            for field in ("stats","statsAt","duration","history"):
-                item.pop(field,None)
     source_states = []
     for source in config:
         status=state["sources"][source["id"]]
         source_states.append({k:source.get(k) for k in ("id","name","brand","region","origin","kind","officialUrl")}|
                              {k:status.get(k) for k in ("status","note","lastChecked","lastSuccess")})
     updated=max((s["lastSuccess"] for s in source_states if s["lastSuccess"]),default=None)
-    state["data"]={"items":newest}
+    state["data"]={"items":[{k:v for k,v in item.items() if k not in {"stats","statsAt","duration"}} for item in newest]}
     save(STATE,state)
     save(PUBLIC,{"updatedAt":updated,"sources":source_states,"statsStatus":state["statsStatus"],
                  "items":[{k:v for k,v in item.items() if k not in {"history","translationRetryDay"}} for item in newest]})

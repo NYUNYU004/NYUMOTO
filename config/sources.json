@@ -85,7 +85,8 @@
     "origin": "official",
     "adapter": "html",
     "language": "en",
-    "anchor": "main a[href], article a[href], .ppmodule a[href]"
+    "anchor": "main a[href], article a[href], .ppmodule a[href]",
+    "detailLimit": 2
   },
   {
     "id": "bmw-kr",
@@ -99,7 +100,8 @@
     "adapter": "html",
     "language": "ko",
     "anchor": "main a[href], article a[href], .ppmodule a[href]",
-    "include": "모터라드|모터사이클|motorrad"
+    "include": "모터라드|모터사이클|motorrad",
+    "detailLimit": 2
   },
   {
     "id": "honda-global",
@@ -130,11 +132,18 @@
     "brand": "YAMAHA",
     "region": "global",
     "officialUrl": "https://global.yamaha-motor.com/news/",
-    "url": "https://global.yamaha-motor.com/rss/update.xml",
+    "url": "https://global.yamaha-motor.com/news/{year}/",
     "origin": "official",
-    "adapter": "feed",
+    "adapter": "html",
     "language": "en",
-    "include": "motorcycles?|supersport|motocross|motogp|worldsbk|eicma|\\bYZF|\\bNMAX|\\bXSR|\\bMT-\\d"
+    "include": "motorcycles?|supersport|motocross|motogp|worldsbk|eicma|\\bYZF|\\bNMAX|\\bXSR|\\bMT-\\d",
+    "pattern": "/news/20\\d{2}/\\d{4}/[^?#]+\\.html",
+    "anchor": "a[href*='/news/']",
+    "detailLimit": 2,
+    "linkedHosts": [
+      "news.yamaha-motor.co.jp",
+      "global.yamaha-motor.com"
+    ]
   },
   {
     "id": "yamaha-kr",
@@ -146,7 +155,8 @@
     "pattern": "/news/press_release\\.php\\?[^#]*\\bidx=\\d+",
     "origin": "official",
     "adapter": "html",
-    "language": "ko"
+    "language": "ko",
+    "detailLimit": 2
   },
   {
     "id": "yamaha-kr-events",
@@ -158,7 +168,8 @@
     "pattern": "/news/events\\.php\\?[^#]*\\bidx=\\d+",
     "origin": "official",
     "adapter": "html",
-    "language": "ko"
+    "language": "ko",
+    "detailLimit": 2
   },
   {
     "id": "ktm-video",
@@ -307,5 +318,32 @@
     "officialUrl": "https://press.ktm.com/",
     "origin": "official",
     "note": "이용 약관에 따라 공식 링크만 제공"
+  },
+  {
+    "id": "ktm-kr-video",
+    "name": "KTM Korea 국내 공식 영상",
+    "brand": "KTM",
+    "region": "kr",
+    "origin": "official",
+    "kind": "video",
+    "note": "국내 공식 채널 식별 정보 확인 대기"
+  },
+  {
+    "id": "ducati-kr-video",
+    "name": "Ducati Korea 국내 공식 영상",
+    "brand": "DUCATI",
+    "region": "kr",
+    "origin": "official",
+    "kind": "video",
+    "note": "국내 공식 채널 식별 정보 확인 대기"
+  },
+  {
+    "id": "yamaha-kr-video",
+    "name": "Yamaha Korea 국내 공식 영상",
+    "brand": "YAMAHA",
+    "region": "kr",
+    "origin": "official",
+    "kind": "video",
+    "note": "국내 공식 채널 식별 정보 확인 대기"
   }
 ]
