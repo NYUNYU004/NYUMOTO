@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141114">
+<meta name="description" content="글로벌과 국내 모터사이클 공식 소식과 영상을 한곳에서.">
+<title>NYU MOTO · 모터사이클 공식 소식</title>
+<link rel="stylesheet" href="./assets/style.css">
+<script type="module" src="./assets/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">본문 바로가기</a>
+<header class="top">
+  <div class="shell mast">
+    <a class="logo" href="#home" aria-label="NYU MOTO 홈"><span class="logo-text">NYUMOTO<small>THE WORLD ON TWO WHEELS</small></span></a>
+    <nav id="desktop-nav" aria-label="상단 메뉴"></nav>
+    <div class="clock"><time id="clock"></time><span id="health">데이터 확인 중</span></div>
+    <div class="tools"><button id="open-search" class="icon" aria-label="검색"></button><button id="refresh" class="icon" aria-label="최신 데이터 다시 불러오기"></button></div>
+  </div>
+</header>
+<main class="shell" id="content" tabindex="-1">
+  <div id="filters"></div>
+  <div id="view" aria-busy="true"><p class="empty">소식을 불러오는 중입니다.</p></div>
+</main>
+<nav id="mobile-nav" aria-label="하단 메뉴"></nav>
+<div id="notice" role="status" class="notice"></div>
+<footer class="shell footer">NYU MOTO <a href="#settings">수집 출처와 운영 상태</a></footer>
+<noscript>NYU MOTO를 이용하려면 JavaScript를 켜주세요.</noscript>
+</body>
+</html>
